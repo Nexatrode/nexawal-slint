@@ -1,0 +1,57 @@
+[package]
+name = "nexawal-slint"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "NexaWal Slint desktop wallet"
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Use Skia by default for its cleaner text rendering. FemtoVG remains available
+# through SLINT_BACKEND=winit-femtovg for comparison.
+default = ["renderer-skia"]
+layout-review = ["dep:image"]
+renderer-skia = ["slint/renderer-skia"]
+android = ["slint/backend-android-activity-06"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+
+[dependencies]
+slint = "1.18.0"
+walletcore = { git = "https://github.com/cacaosteve/MoneroWalletCoreFFI.git", rev = "243f25e1a3872afc0edbaf943097c7d2ee3e6bb9" }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+url = "2"
+qrcode = { version = "0.14", default-features = false }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+zeroize = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = {version="0.3.2",default-features=false,features=["NSError","NSString"]}
+objc2-local-authentication = {version="0.3.2",default-features=false,features=["std","LAContext","block2"]}
+block2 = "0.6"
+arboard = { version = "3.6", default-features = false }
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+arboard = { version = "3.6", default-features = false }
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+arboard = { version = "3.6", default-features = false }
+keyring = { version = "3", features = ["async-secret-service", "async-io", "crypto-rust"] }
+
+[build-dependencies]
+slint-build = "1.18.0"
+
+[package.metadata.android]
+package = "com.nexatrode.nexawal.slint.preview"
+build_targets = ["aarch64-linux-android"]
+apk_name = "nexawal-slint-preview"

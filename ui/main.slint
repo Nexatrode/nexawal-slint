@@ -1,0 +1,481 @@
+import { Button, CheckBox, ComboBox, LineEdit, Palette, ScrollView } from "std-widgets.slint";
+
+// Values are supplied by WalletCore. No demonstration balances or transfers.
+export struct TransferRow { txid: string, amount: string, status: string }
+
+component Heading inherits Text {
+    min-width: 0px;
+    color: #edf7fb;
+    font-size: 22px;
+    font-weight: 700;
+    wrap: word-wrap;
+}
+component Body inherits Text {
+    accessible-value: self.text;
+    min-width: 0px;
+    color: #a9bfcd;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+component Card inherits Rectangle {
+    min-width: 0px;
+    vertical-stretch: 0;
+    background: #102737;
+    border-color: #244759;
+    border-width: 1px;
+    border-radius: 18px;
+    VerticalLayout { padding: 22px; spacing: 14px; @children }
+}
+component Action inherits Button {
+    min-width: 0px;
+    min-height: 44px;
+    horizontal-stretch: 1;
+    accessible-label: self.text;
+}
+component NavButton inherits Button {
+    in property <bool> selected: false;
+    min-width: 0px;
+    min-height: 46px;
+    horizontal-stretch: 1;
+    checkable: false;
+    primary: root.selected;
+    accessible-role: tab;
+    accessible-label: self.text;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+}
+
+export component MainWindow inherits Window {
+    title: "nexawal";
+    preferred-width: 1100px;
+    preferred-height: 820px;
+    min-width: 360px;
+    min-height: 480px;
+    background: #07141f;
+    default-font-family: "sans-serif";
+    default-font-size: 14px;
+    private property <bool> compact: false;
+    in-out property <bool> terms-checked: false;
+    private property <bool> show-terms: false;
+    private property <bool> show-privacy: false;
+    private property <bool> reveal-warning: false;
+    private property <bool> rescan-warning: false;
+    private property <bool> active: self.setup-flow == "active";
+
+    in-out property <string> current-page: "Wallet";
+    in-out property <string> status-message: "";
+    in-out property <string> setup-flow: "home";
+    in-out property <string> seed-phrase: "";
+    in-out property <string> import-phrase: "";
+    in-out property <string> import-height: "0";
+    in-out property <string> rescan-height: "0";
+    in-out property <bool> fiat-enabled: false;
+    in-out property <string> fiat-balance: "";
+    in-out property <float> fiat-rate: 0;
+    in-out property <string> fiat-expires: "";
+    in-out property <string> fiat-currency: "USD";
+    in-out property <bool> sounds-enabled: false;
+    in-out property <bool> explorer-enabled: false;
+    in-out property <string> explorer-result: "";
+    in-out property <string> wallet-address: "";
+    in-out property <bool> backup-acknowledged: false;
+    in-out property <bool> seed-copied: false;
+    in-out property <string> suggested-restore-height: "0";
+    in-out property <bool> restore-height-ready: false;
+    in-out property <bool> restore-height-probe-started: false;
+    in-out property <bool> quick-sync-enabled: false;
+    in-out property <bool> wipe-confirmation: false;
+    in-out property <string> balance: "";
+    in-out property <string> unlocked-balance: "";
+    in-out property <string> sync-status: "";
+    in-out property <bool> amounts-hidden: false;
+    in-out property <bool> busy: false;
+    in-out property <string> send-address: "";
+    in-out property <string> send-amount: "";
+    in-out property <bool> review-visible: false;
+    in-out property <string> review-address: "";
+    in-out property <string> review-amount: "";
+    in-out property <string> review-fee: "";
+    in-out property <string> review-total: "";
+    in-out property <string> sent-txid: "";
+    in-out property <string> node-url: "";
+    in-out property <string> proxy-address: "";
+    in-out property <int> network-mode: 0;
+    in-out property <bool> terms-accepted: false;
+    in-out property <string> terms-text: "";
+    in-out property <string> privacy-text: "";
+    in-out property <string> language: "en";
+    in-out property <[TransferRow]> history;
+    in-out property <string> history-filter: "";
+    in-out property <string> selected-tx-id: "";
+    in-out property <string> selected-tx-amount: "";
+    in-out property <string> selected-tx-status: "";
+    in-out property <string> selected-tx-height: "";
+    in-out property <string> receive-amount: "";
+    in-out property <string> receive-uri: "";
+    in-out property <image> receive-qr;
+    in-out property <string> receive-index: "0";
+    in-out property <string> backup-word-one: "";
+    in-out property <string> backup-word-two: "";
+    in-out property <bool> recovery-revealed: false;
+    in-out property <bool> pending-visible: false;
+    in-out property <string> pending-txid: "";
+    in-out property <string> pending-amount: "";
+    in-out property <string> pending-fee: "";
+    in-out property <string> core-version: "";
+    in-out property <bool> device-auth-required: false;
+    in-out property <bool> device-auth-available: false;
+    callback navigate(string);
+    callback action(string);
+    callback invalidate-review();
+    init => { Palette.color-scheme = ColorScheme.dark; root.compact = root.width < 760px; }
+    changed width => { root.compact = root.width < 760px; }
+    changed current-page => { root.reveal-warning = false; root.rescan-warning = false; }
+    changed terms-accepted => { if !root.terms-accepted { root.terms-checked = false; } }
+
+    HorizontalLayout {
+        spacing: 0px;
+        if !root.compact: Rectangle {
+            width: 214px;
+            background: #0b1e2b;
+            VerticalLayout {
+                padding: 22px;
+                spacing: 12px;
+                Text { text: "nexawal"; color: #40d3dd; font-size: 28px; font-weight: 800; }
+                Body { text: @tr("Your keys. Your Monero."); font-size: 12px; }
+                Rectangle { height: 16px; background: transparent; }
+                NavButton { text: @tr("Wallet"); selected: root.current-page == "Wallet"; clicked => { root.navigate("Wallet"); } }
+                NavButton { text: @tr("Receive"); selected: root.current-page == "Receive"; clicked => { root.navigate("Receive"); } }
+                NavButton { text: @tr("Send"); selected: root.current-page == "Send"; clicked => { root.navigate("Send"); } }
+                NavButton { text: @tr("Settings"); selected: root.current-page == "Settings"; clicked => { root.navigate("Settings"); } }
+                Rectangle { vertical-stretch: 1; background: transparent; }
+                Body { text: @tr("Self-custody, by design"); font-size: 12px; }
+                Text { text: "MONERO · XMR"; color: #40d3dd; font-size: 11px; letter-spacing: 1px; }
+            }
+        }
+        VerticalLayout {
+            spacing: 0px;
+            Rectangle {
+                height: 80px;
+                background: #0b1e2b;
+                HorizontalLayout {
+                    padding-left: root.compact ? 20px : 30px;
+                    padding-right: root.compact ? 20px : 30px;
+                    spacing: 12px;
+                    Heading { text: root.compact ? "nexawal" : root.current-page == "Wallet" ? @tr("Wallet") : root.current-page == "Receive" ? @tr("Receive") : root.current-page == "Send" ? @tr("Send") : @tr("Settings"); vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    Text { text: root.busy ? @tr("Working…") : root.active ? @tr("Wallet open") : @tr("Wallet locked"); color: #40d3dd; vertical-alignment: center; font-size: 12px; }
+                }
+            }
+            if root.compact: HorizontalLayout {
+                padding: 10px;
+                spacing: 5px;
+                NavButton { text: @tr("Wallet"); selected: root.current-page == "Wallet"; clicked => { root.navigate("Wallet"); } }
+                NavButton { text: @tr("Receive"); selected: root.current-page == "Receive"; clicked => { root.navigate("Receive"); } }
+                NavButton { text: @tr("Send"); selected: root.current-page == "Send"; clicked => { root.navigate("Send"); } }
+                NavButton { text: @tr("Settings"); selected: root.current-page == "Settings"; clicked => { root.navigate("Settings"); } }
+            }
+            ScrollView {
+                content-width: self.visible-width;
+                horizontal-scrollbar-policy: always-off;
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding: root.compact ? 16px : 28px;
+                    spacing: 18px;
+                    if !root.terms-accepted: Card {
+                        Heading { text: @tr("Welcome to nexawal"); }
+                        Body { text: @tr("Read the Terms of Use before creating, importing, or unlocking a wallet."); }
+                        Body { text: root.terms-text; color: #d8e6ee; accessible-label: @tr("Terms of Use"); }
+                        Body { text: @tr("I have read and agree to the Terms of Use"); }
+                        CheckBox { text: @tr("I agree"); checked <=> root.terms-checked; accessible-label: @tr("I have read and agree to the Terms of Use"); }
+                        Action { text: @tr("Accept and continue"); primary: true; enabled: root.terms-checked && !root.busy && root.terms-text != ""; clicked => { root.action("accept-terms"); } }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Wallet" && root.setup-flow == "home": Card {
+                        Text { text: "XMR"; color: #40d3dd; font-size: 13px; letter-spacing: 2px; }
+                        Heading { text: @tr("A private home for your Monero"); font-size: 28px; }
+                        Body { text: @tr("Create a new wallet, restore with your recovery phrase, or unlock your saved wallet."); }
+                        Action { text: @tr("Create Wallet"); primary: true; enabled: !root.busy; clicked => { root.action("create"); } }
+                        Action { text: @tr("Import Wallet"); enabled: !root.busy; clicked => { root.action("import"); } }
+                        Action { text: @tr("Unlock wallet"); enabled: !root.busy; clicked => { root.action("unlock"); } }
+                        Body { text: @tr("Your recovery phrase controls your funds. Keep an offline backup somewhere only you can access."); font-size: 12px; }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Wallet" && root.setup-flow == "backup": Card {
+                        Heading { text: root.backup-acknowledged ? @tr("Verify your backup") : @tr("Your recovery seed:"); }
+                        Body { text: @tr("Write all 25 words in order and store them offline. Anyone with these words can spend your XMR. NexaWal cannot recover them for you."); color: #f5c783; }
+                        if !root.backup-acknowledged: Rectangle {
+                            background: #081a27; border-radius: 12px;
+                            VerticalLayout { padding: 18px;
+                                Text { text: root.seed-phrase; color: #eff8fb; font-size: 18px; wrap: word-wrap; accessible-label: @tr("Seed phrase"); accessible-value: self.text; }
+                            }
+                        }
+                        if !root.backup-acknowledged: Action { text: root.seed-copied ? @tr("Copied") : @tr("Copy seed"); enabled: !root.busy; clicked => { root.action("copy-seed"); } }
+                        if !root.backup-acknowledged: Action { text: @tr("I wrote down my recovery seed"); primary: true; enabled: !root.busy; clicked => { root.action("acknowledge-seed"); } }
+                        if root.backup-acknowledged: VerticalLayout {
+                            spacing: 12px;
+                            Body { text: @tr("Enter word 3 and word 17 from your written backup."); }
+                            LineEdit { min-width: 0px; text <=> root.backup-word-one; input-type: password; placeholder-text: @tr("Word 3"); accessible-label: @tr("Recovery word 3"); enabled: !root.busy; }
+                            LineEdit { min-width: 0px; text <=> root.backup-word-two; input-type: password; placeholder-text: @tr("Word 17"); accessible-label: @tr("Recovery word 17"); enabled: !root.busy; }
+                            CheckBox { text: @tr("Use quick first sync"); checked <=> root.quick-sync-enabled; enabled: !root.busy; accessible-label: @tr("Opt in to quick first sync"); }
+                            Body { text: root.quick-sync-enabled ? (root.restore-height-ready ? @tr("Initial scan height: ") + root.suggested-restore-height + @tr(". Confirm again to continue.") : root.restore-height-probe-started ? @tr("Checking node height…") : @tr("Create wallet contacts the selected node for a scan height. The node sees your connection.")) : @tr("Full scan from height 0. No node height request is made during creation."); font-size: 12px; }
+                            Action { text: @tr("Create Wallet"); primary: true; enabled: !root.busy && root.backup-word-one != "" && root.backup-word-two != ""; clicked => { root.action("confirm-create"); } }
+                        }
+                        Action { text: @tr("Cancel"); enabled: !root.busy; clicked => { root.action("cancel-setup"); } }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Wallet" && root.setup-flow == "import": Card {
+                        Heading { text: @tr("Restore your wallet"); }
+                        Body { text: @tr("Enter your 25-word Monero recovery phrase in order, separated by spaces. Your phrase is saved in your operating system’s secure store."); }
+                        LineEdit { min-width: 0px; text <=> root.import-phrase; input-type: password; placeholder-text: @tr("Seed phrase"); accessible-label: @tr("Seed phrase"); enabled: !root.busy; }
+                        Body { text: @tr("Restore height (0 = scan from genesis)"); }
+                        LineEdit { min-width: 0px; text <=> root.import-height; placeholder-text: "0"; accessible-label: @tr("Restore height"); enabled: !root.busy; }
+                        Body { text: @tr("Warning: If you set a restore height after your first transaction, older funds will not appear until you rescan from an earlier height."); color: #f5c783; }
+                        Action { text: @tr("Import Wallet"); primary: true; enabled: !root.busy && root.import-phrase != ""; clicked => { root.action("confirm-import"); } }
+                        Action { text: @tr("Cancel"); enabled: !root.busy; clicked => { root.action("cancel-setup"); } }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Wallet" && root.active: VerticalLayout {
+                        spacing: 18px;
+                        Card {
+                            background: @linear-gradient(125deg, #123c4c 0%, #122938 100%);
+                            Body { text: @tr("Total balance"); color: #9edbe1; font-size: 12px; letter-spacing: 1px; }
+                            Text { min-width: 0px; text: (root.amounts-hidden ? "••••••" : root.balance == "" ? "—" : root.balance) + " XMR"; color: #f0fbff; font-size: root.compact ? 29px : 40px; font-weight: 750; wrap: word-wrap; accessible-label: @tr("Total balance"); accessible-value: self.text; }
+                            Body { text: @tr("Available") + ": " + (root.amounts-hidden ? "••••••" : root.unlocked-balance == "" ? "—" : root.unlocked-balance) + " XMR"; }
+                            if root.fiat-enabled && root.network-mode == 0 && root.fiat-balance != "": Body { text: root.amounts-hidden ? "••••••" : root.fiat-balance; accessible-label: @tr("Fiat estimates"); }
+                            Body { text: root.sync-status; color: #40d3dd; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Action { text: root.amounts-hidden ? @tr("Show amounts") : @tr("Hide amounts"); clicked => { root.action("toggle-privacy"); } }
+                                Action { text: @tr("Refresh"); enabled: !root.busy; clicked => { root.action("refresh"); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Action { text: @tr("Receive"); primary: true; clicked => { root.navigate("Receive"); } }
+                                Action { text: @tr("Send"); clicked => { root.navigate("Send"); } }
+                            }
+                        }
+                        Card {
+                            Heading { text: @tr("Recent activity"); font-size: 20px; }
+                            LineEdit { min-width: 0px;
+                                text <=> root.history-filter;
+                                placeholder-text: @tr("Search transaction ID");
+                                accessible-label: @tr("Search transaction ID");
+                                edited => { root.action("filter-history"); }
+                            }
+                            if root.history.length == 0: Body { text: root.history-filter == "" ? @tr("No transactions yet.") : @tr("No transactions match these filters."); }
+                            for transfer in root.history: Rectangle {
+                                background: #0a1e2c; border-radius: 10px;
+                                VerticalLayout { padding: 14px; spacing: 6px;
+                                    Text { min-width: 0px; text: root.amounts-hidden ? "•••••• XMR" : transfer.amount + " XMR"; color: #edf8fb; font-size: 18px; font-weight: 650; wrap: word-wrap; }
+                                    Body { text: transfer.status; color: #40d3dd; }
+                                    Body { text: transfer.txid; font-size: 11px; }
+                                    Action {
+                                        text: @tr("Transaction details");
+                                        accessible-label: @tr("Select a transaction") + ": " + transfer.txid;
+                                        clicked => {
+                                            root.selected-tx-id = transfer.txid;
+                                            root.selected-tx-amount = transfer.amount;
+                                            root.selected-tx-status = transfer.status;
+                                            root.selected-tx-height = "";
+                                            root.explorer-result = "";
+                                            root.action("select-history");
+                                        }
+                                    }
+                                    if root.selected-tx-id == transfer.txid: Card {
+                                        border-color: #40d3dd;
+                                        Heading { text: @tr("Transaction details"); font-size: 18px; }
+                                        Body { text: @tr("Transaction ID"); color: #40d3dd; }
+                                        Body { text: root.selected-tx-id; color: #eff8fb; }
+                                        Body { text: @tr("Amount") + ": " + (root.amounts-hidden ? "••••••" : root.selected-tx-amount) + " XMR"; }
+                                        Body { text: root.selected-tx-status; }
+                                        if root.selected-tx-height != "": Body { text: @tr("Block") + ": " + root.selected-tx-height; }
+                                        Action { text: @tr("Copy transaction ID"); clicked => { root.action("copy-history-txid"); } }
+                                        Action { text: @tr("Explorer details"); enabled: root.explorer-enabled && root.network-mode == 0 && !root.busy; clicked => { root.action("lookup-transaction"); } }
+                                        if root.explorer-result != "": Body { text: root.explorer-result; accessible-label: @tr("Explorer details"); }
+                                        Action { text: @tr("Close"); clicked => { root.selected-tx-id = ""; root.explorer-result = ""; } }
+                                    }
+                                }
+                            }
+                        }
+                        Action { text: @tr("Lock"); clicked => { root.action("lock-wallet"); } }
+                    }
+
+                    if root.terms-accepted && (root.current-page == "Receive" || root.current-page == "Send") && !root.active: Card {
+                        Heading { text: @tr("Unlock your wallet"); }
+                        Body { text: @tr("Open a wallet to view receive addresses or send XMR."); }
+                        Action { text: @tr("Go to wallet"); primary: true; clicked => { root.navigate("Wallet"); } }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Receive" && root.active: Card {
+                        Heading { text: @tr("Receive XMR"); }
+                        Body { text: @tr("Share this address or QR code to receive Monero."); }
+                        Body { text: @tr("Payment request (optional)"); }
+                        LineEdit { min-width: 0px;
+                            text <=> root.receive-amount;
+                            placeholder-text: @tr("Amount (optional, XMR)");
+                            accessible-label: @tr("Amount (optional, XMR)");
+                            enabled: !root.busy;
+                            edited => { root.action("update-request"); }
+                        }
+                        Rectangle {
+                            height: 246px; background: transparent;
+                            Rectangle {
+                                width: 246px; height: 246px; x: (parent.width - self.width) / 2;
+                                background: white; border-radius: 14px;
+                                Image { x: 14px; y: 14px; width: 218px; height: 218px; source: root.receive-qr; image-fit: contain; accessible-label: @tr("Monero receive QR"); }
+                            }
+                        }
+                        Body { text: @tr("Address index: ") + root.receive-index; color: #40d3dd; }
+                        Body { text: root.wallet-address; color: #e5f2f8; accessible-label: @tr("Receive address"); }
+                        Action { text: @tr("Copy address"); primary: true; enabled: root.wallet-address != ""; clicked => { root.action("copy-address"); } }
+                        if root.receive-amount != "" && root.receive-uri != "": Body { text: @tr("Amount (XMR)") + ": " + root.receive-amount; color: #40d3dd; }
+                        if root.receive-uri != "": Body { text: root.receive-uri; font-size: 11px; accessible-label: @tr("Copy Payment URI"); }
+                        Action { text: @tr("Copy Payment URI"); enabled: root.receive-uri != ""; clicked => { root.action("copy-payment-request"); } }
+                        Action { text: @tr("New receive address"); enabled: !root.busy; clicked => { root.action("new-address"); } }
+                        Body { text: @tr("Only send Monero (XMR) to this address."); color: #f5c783; font-size: 12px; }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Send" && root.active: VerticalLayout {
+                        spacing: 18px;
+                        Card {
+                            Heading { text: @tr("Send XMR"); }
+                            Body { text: @tr("Address"); }
+                            LineEdit { min-width: 0px; text <=> root.send-address; placeholder-text: @tr("Monero address"); accessible-label: @tr("Monero address"); enabled: !root.busy && !root.pending-visible; edited => { root.invalidate-review(); } }
+                            Body { text: @tr("Amount (XMR)"); }
+                            LineEdit { min-width: 0px; text <=> root.send-amount; placeholder-text: "0.00"; accessible-label: @tr("Amount (XMR)"); enabled: !root.busy && !root.pending-visible; edited => { root.invalidate-review(); } }
+                            Action { text: @tr("Max"); enabled: !root.busy && !root.pending-visible; clicked => { root.send-amount = "max"; root.invalidate-review(); } }
+                            Body { text: @tr("Available") + ": " + (root.amounts-hidden ? "••••••" : root.unlocked-balance == "" ? "—" : root.unlocked-balance) + " XMR"; }
+                            Action { text: @tr("Preview fee"); primary: true; enabled: !root.busy && !root.pending-visible && root.send-address != "" && root.send-amount != ""; clicked => { root.action("preview-send"); } }
+                        }
+                        if root.review-visible: Card {
+                            border-color: #40d3dd;
+                            Heading { text: @tr("Review before sending"); }
+                            Body { text: @tr("Recipient"); color: #40d3dd; }
+                            Body { text: root.review-address; color: #f1f8fb; accessible-label: @tr("Address"); }
+                            Body { text: @tr("Amount") + ": " + root.review-amount + " XMR"; color: #f1f8fb; }
+                            Body { text: @tr("Fee") + ": " + root.review-fee + " XMR"; }
+                            if root.review-total != "": Body { text: @tr("Total (amount + fee)") + ": " + root.review-total + " XMR"; color: #eff8fb; }
+                            Body { text: @tr("Check the address and amount carefully. A confirmed transfer cannot be reversed."); color: #f5c783; }
+                            Action { text: @tr("Confirm send"); primary: true; enabled: !root.busy; clicked => { root.action("confirm-send"); } }
+                            Action { text: @tr("Cancel"); enabled: !root.busy; clicked => { root.action("cancel-review"); } }
+                        }
+                        if root.pending-visible: Card {
+                            border-color: #e6b66f;
+                            Heading { text: @tr("Transfer awaiting confirmation"); }
+                            Body { text: @tr("The relay result is uncertain. Retry this same signed transfer before starting another payment."); color: #f5c783; }
+                            Body { text: root.pending-txid; accessible-label: @tr("Transaction ID"); }
+                            Body { text: @tr("Amount") + ": " + (root.amounts-hidden ? "••••••" : root.pending-amount == "" ? "—" : root.pending-amount) + " XMR"; }
+                            Body { text: @tr("Fee") + ": " + (root.amounts-hidden ? "••••••" : root.pending-fee == "" ? "—" : root.pending-fee) + " XMR"; }
+                            Action { text: @tr("Retry pending transfer"); primary: true; enabled: !root.busy; clicked => { root.action("retry-pending"); } }
+                        }
+                        if root.sent-txid != "": Card {
+                            Heading { text: @tr("Transfer submitted"); }
+                            Body { text: root.sent-txid; accessible-label: @tr("Transaction ID"); }
+                            Action { text: @tr("Copy transaction ID"); clicked => { root.action("copy-txid"); } }
+                        }
+                    }
+
+                    if root.terms-accepted && root.current-page == "Settings": VerticalLayout {
+                        spacing: 18px;
+                        Card {
+                            Heading { text: @tr("Network & Node"); }
+                            if root.active: Body { text: @tr("Lock your wallet to change connection settings."); color: #f5c783; }
+                            Body { text: @tr("Node URL"); }
+                            LineEdit { min-width: 0px; text <=> root.node-url; placeholder-text: "https://rpc.nexawal.com"; accessible-label: @tr("Node URL"); enabled: !root.active && !root.busy; }
+                            Body { text: @tr("Network & Node"); }
+                            ComboBox { model: [@tr("Clearnet only"), @tr("I2P")]; current-index <=> root.network-mode; accessible-label: @tr("Network & Node"); enabled: !root.active && !root.busy; }
+                            Body { text: @tr("I2P HTTP proxy (host:port)"); }
+                            LineEdit { min-width: 0px; text <=> root.proxy-address; placeholder-text: "127.0.0.1:4444"; accessible-label: @tr("I2P HTTP proxy (host:port)"); enabled: !root.active && !root.busy; }
+                            Body { text: @tr("A remote node sees your connection and sync metadata. Use a node you trust."); font-size: 12px; }
+                            Body { text: @tr("Language"); }
+                            ComboBox { model: ["ar", "az", "bg", "bn", "ca", "cs", "da", "de", "el", "en", "eo", "es", "et", "eu", "fa", "fi", "fil", "fr", "ga", "gl", "gn", "ha", "he", "hi", "hr", "hu", "hy", "id", "it", "ja", "ko", "ky", "lt", "lv", "ms", "my", "nb", "nl", "pl", "pt-BR", "ro", "ru", "sk", "sl", "sq", "sv", "th", "tr", "uk", "ur", "vi", "yo", "zh-Hans", "zh-Hant"]; current-value <=> root.language; accessible-label: @tr("Language"); enabled: !root.active && !root.busy; }
+                            Action { text: @tr("Save settings"); primary: true; enabled: !root.active && !root.busy; clicked => { root.action("save-settings"); } }
+                        }
+                        Card {
+                            Heading { text: @tr("Preferences"); }
+                            if root.network-mode == 1: Body { text: @tr("Fiat estimates and the public explorer are unavailable in I2P mode."); color: #f5c783; }
+                            CheckBox { text: @tr("Show fiat estimates"); checked <=> root.fiat-enabled; accessible-label: @tr("Show fiat estimates"); enabled: root.network-mode == 0 && !root.busy; toggled => { root.action("toggle-fiat"); } }
+                            Body { text: @tr("Optional. When enabled, NexaWal requests an XMR rate from rates.nexawal.com over HTTPS. Nexatrode can see your IP address and currency; wallet amounts, addresses, seeds, and transaction history are not sent. Estimates only — XMR is what you send and hold."); font-size: 12px; }
+                            Body { text: @tr("Currency"); }
+                            ComboBox {
+                                model: ["USD", "EUR", "GBP", "JPY", "CNY", "AUD", "CAD", "CHF", "HKD", "SGD", "NZD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON", "TRY", "BRL", "MXN", "INR", "KRW", "IDR", "THB", "PHP", "MYR", "ZAR", "ILS", "ISK"];
+                                current-value <=> root.fiat-currency;
+                                accessible-label: @tr("Currency");
+                                enabled: root.network-mode == 0 && !root.busy;
+                                selected => { root.action("save-currency"); }
+                            }
+                            CheckBox { text: @tr("Send sounds"); checked <=> root.sounds-enabled; accessible-label: @tr("Send sounds"); enabled: !root.busy; toggled => { root.action("toggle-sounds"); } }
+                            CheckBox { text: @tr("Explorer details"); checked <=> root.explorer-enabled; accessible-label: @tr("Enable explorer details"); enabled: root.network-mode == 0 && !root.busy; toggled => { root.action("toggle-explorer"); } }
+                            Body { text: @tr("Optional. Each lookup shares your IP address and this transaction ID with explorer.nexawal.com over HTTPS. No background requests. Wallet data is unchanged."); font-size: 12px; }
+                        }
+                        Card {
+                            Heading { text: @tr("Advanced recovery"); }
+                            Body { text: @tr("Clear the local cache without changing wallet keys, or rescan from a chosen block."); }
+                            Body { text: @tr("Rescan from height"); }
+                            LineEdit { min-width: 0px; text <=> root.rescan-height; placeholder-text: "0"; accessible-label: @tr("Rescan from height"); enabled: root.active && !root.busy && !root.pending-visible; edited => { root.rescan-warning = false; } }
+                            if !root.active: Body { text: @tr("Open a wallet before starting a rescan."); color: #f5c783; }
+                            if !root.rescan-warning: Action { text: @tr("Restore and rescan"); enabled: root.active && !root.busy && !root.pending-visible; clicked => { root.rescan-warning = true; } }
+                            if root.rescan-warning: VerticalLayout {
+                                spacing: 12px;
+                                Body { text: @tr("Warning: If you set a restore height after your first transaction, older funds will not appear until you rescan from an earlier height."); color: #f5c783; }
+                                Body { text: @tr("This clears tracked wallet state and starts a full rescan from block {0}. Continue?", root.rescan-height); color: #f5c783; }
+                                Action { text: @tr("Restore and rescan"); enabled: root.active && !root.busy && !root.pending-visible; clicked => { root.rescan-warning = false; root.action("rescan-wallet"); } }
+                                Action { text: @tr("Cancel"); clicked => { root.rescan-warning = false; } }
+                            }
+                        }
+                        Card {
+                            Heading { text: @tr("About"); }
+                            Body { text: "nexawal 0.1.0"; }
+                            if root.core-version != "": Body { text: @tr("WalletCore Version:") + " " + root.core-version; }
+                        }
+                        Card {
+                            Heading { text: @tr("Legal"); }
+                            Action { text: @tr("Terms of Use"); clicked => { root.show-terms = !root.show-terms; } }
+                            if root.show-terms: Body { text: root.terms-text; accessible-label: @tr("Terms of Use"); }
+                            Action { text: @tr("Privacy Policy"); clicked => { root.show-privacy = !root.show-privacy; } }
+                            if root.show-privacy: Body { text: root.privacy-text; accessible-label: @tr("Privacy Policy"); }
+                        }
+                        Card {
+                            Heading { text: @tr("Security and recovery"); }
+                            CheckBox { text: @tr("Require device authentication"); checked <=> root.device-auth-required; accessible-label: @tr("Require device authentication"); enabled: root.device-auth-available && !root.busy; toggled => { root.action("toggle-device-auth"); } }
+                            Body { text: root.device-auth-available ? @tr("Use biometrics or device credentials for wallet access and sending.") : @tr("Biometric or device credential authentication is not currently available on this device."); font-size: 12px; }
+                            Body { text: @tr("The saved recovery phrase is protected by your operating system’s secure store. Keep an offline backup."); }
+                            if !root.recovery-revealed && !root.reveal-warning: Action { text: @tr("Reveal recovery phrase"); enabled: root.active && !root.busy; clicked => { root.reveal-warning = true; } }
+                            if root.reveal-warning && !root.recovery-revealed: VerticalLayout {
+                                spacing: 12px;
+                                Body { text: @tr("Anyone who sees your recovery phrase can spend your funds. Check that nobody can see or record your screen before continuing."); color: #f5c783; }
+                                Action { text: @tr("Show recovery phrase"); enabled: root.active && !root.busy; clicked => { root.reveal-warning = false; root.action("reveal-seed"); } }
+                                Action { text: @tr("Cancel"); clicked => { root.reveal-warning = false; } }
+                            }
+                            if root.recovery-revealed: VerticalLayout {
+                                spacing: 12px;
+                                Text { text: root.seed-phrase; color: #f5c783; font-size: 17px; wrap: word-wrap; accessible-label: @tr("Seed phrase"); accessible-value: self.text; }
+                                Action { text: @tr("Hide recovery phrase"); clicked => { root.action("hide-seed"); } }
+                            }
+                            if root.active: Action { text: @tr("Lock"); clicked => { root.action("lock-wallet"); } }
+                            Action { text: @tr("Wipe wallet and start over"); enabled: !root.busy && !root.pending-visible; clicked => { root.action("request-wipe"); } }
+                        }
+                        if root.wipe-confirmation: Card {
+                            background: #321d27; border-color: #bc6978;
+                            Heading { text: @tr("Confirm wallet wipe"); }
+                            Body { text: @tr("This closes the wallet and removes this app’s saved recovery phrase and local wallet data. You will need your recovery phrase to restore access to your funds. Other NexaWal apps are unchanged."); color: #f8ced5; }
+                            Action { text: @tr("Cancel"); enabled: !root.busy; clicked => { root.action("cancel-wipe"); } }
+                            Action { text: @tr("Confirm wipe and start over"); enabled: !root.busy; clicked => { root.action("confirm-wipe"); } }
+                        }
+                    }
+                }
+            }
+            if root.status-message != "": Rectangle {
+                vertical-stretch: 0;
+                background: #0b1e2b;
+                VerticalLayout {
+                    padding: 14px;
+                    Body { text: root.status-message; accessible-label: @tr("Wallet status"); }
+                }
+            }
+        }
+    }
+}
