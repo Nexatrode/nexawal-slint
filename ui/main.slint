@@ -242,7 +242,7 @@ export component MainWindow inherits Window {
                         Card {
                             background: @linear-gradient(125deg, #123c4c 0%, #122938 100%);
                             Body { text: @tr("Total balance"); color: #9edbe1; font-size: 12px; letter-spacing: 1px; }
-                            Text { min-width: 0px; text: (root.amounts-hidden ? "••••••" : root.balance == "" ? "—" : root.balance) + " XMR"; color: #f0fbff; font-size: root.compact ? 29px : 40px; font-weight: 750; wrap: word-wrap; accessible-label: @tr("Total balance"); accessible-value: self.text; }
+                            Text { min-width: 0px; text: (root.amounts-hidden ? "••••••" : root.balance == "" ? "—" : root.balance) + " XMR"; color: #f0fbff; font-size: root.compact ? 29px : 40px; font-weight: 750; wrap: word-wrap; accessible-label: @tr("Total balance") + ": " + self.text; accessible-value: self.text; }
                             Body { text: @tr("Available") + ": " + (root.amounts-hidden ? "••••••" : root.unlocked-balance == "" ? "—" : root.unlocked-balance) + " XMR"; }
                             if root.fiat-enabled && root.network-mode == 0 && root.fiat-balance != "": Body { text: root.amounts-hidden ? "••••••" : root.fiat-balance; accessible-label: @tr("Fiat estimates"); }
                             Body { text: root.sync-status; color: #40d3dd; }
